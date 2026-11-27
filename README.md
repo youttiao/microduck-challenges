@@ -1,5 +1,42 @@
 # Microduck challenges
 
+> ### 🌐 这是 [pollen-robotics/microduck-challenges](https://github.com/pollen-robotics/microduck-challenges) 的 fork
+>
+> 只加了一处改动：**Windows 上装得起来、跑得动**。
+>
+> | 分支 | 内容 |
+> |---|---|
+> | `main`（默认分支） | 上游原样 + Windows CUDA 路由 |
+> | `upstream-main` | 上游的原样，可直接 diff |
+> | `windows-cu128` | 同 `main`，换个名字 |
+>
+> **上游在 Windows 上是坏的**：`uv sync` 会装到 **CPU 版 torch**（`2.9.1+cpu`，`torch.version.cuda is None`），
+> 于是 `torch.cuda.device_count() == 0`，mjlab 的 `select_gpus()`（`mjlab/utils/gpu.py:70`）直接
+> `IndexError`，训练第一步都进不去。
+>
+> 原因：上游注释说"x86_64 留在 PyPI 就行，因为 wheel 自带 `nvidia-*-cu12` 依赖"—— 这在 Linux 上对，
+> **Windows 上不对**：Linux 的 CUDA 是靠那些依赖包带进来的，Windows 的 torch wheel 是自包含的，
+> 而 PyPI 发的 Windows 版恰好是 CPU 那一个。
+>
+> 修法（`pyproject.toml`）：
+>
+> ```toml
+> [tool.uv.sources]
+> torch       = [{ index = "pytorch-cu128", marker = "sys_platform == 'win32'" }]
+> torchvision = [{ index = "pytorch-cu128", marker = "sys_platform == 'win32'" }]
+> ```
+>
+> **torchvision 也要一起路由**：它是 rsl-rl-lib 的传递依赖，而 uv 的 `[tool.uv.sources]` 只对
+> **直接依赖**生效，否则 CPU 版 torchvision 会装到 CUDA torch 旁边。
+>
+> 选 **cu128**：warp 1.12.0 自带 CUDA **12.9**，torch 没有 cu129 的 Windows wheel，
+> warp↔torch 的零拷贝互操作要求两边 CUDA 主版本一致。**不需要装系统级 CUDA Toolkit。**
+>
+> 完整说明见 **[youttiao/microduck-rl-windows](https://github.com/youttiao/microduck-rl-windows)** 的
+> `docs/Windows训练环境.md`（坑清单、重定向工具链、社区资源调研）。
+
+---
+
 One folder per challenge open on the Microduck Arena. Each is a complete,
 working training environment: train it unchanged and the robot competes.
 
